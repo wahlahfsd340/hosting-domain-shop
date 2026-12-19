@@ -1,0 +1,987 @@
+/* ==========================================================================
+   NEXT INNOVATION — Cinematic Intro Preloader
+   Self-contained styles · Vanilla CSS · ~3.9s total choreography
+   Used by src/components/IntroPreloader.jsx (imported together with
+   intro-fonts.css, which must come first: Space Grotesk + JetBrains Mono).
+   ========================================================================== */
+
+:root {
+  --ni-orange: #ff5a00;
+  --ni-orange-hot: #ff7a1a;
+  --ni-orange-deep: #ff4300;
+  --ni-black: #070707;
+  --ni-white: #ffffff;
+  --ni-muted: rgba(255, 255, 255, 0.56);
+  --ni-sans: "Space Grotesk", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ni-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+  --ni-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ni-ease-curtain: cubic-bezier(0.77, 0, 0.175, 1);
+  --ni-pad-x: clamp(20px, 4.2vw, 58px);
+  --ni-pad-y: clamp(20px, 3.6vw, 44px);
+}
+
+/* --------------------------------------------------------------------------
+   Scroll lock while the intro is active
+   -------------------------------------------------------------------------- */
+
+html.ni-loading,
+body.ni-loading {
+  overflow: hidden !important;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+/* --------------------------------------------------------------------------
+   Preloader shell
+   -------------------------------------------------------------------------- */
+
+.ni-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  /* Transparent on purpose: the two panels paint the black backdrop, so when
+     they split apart the live website underneath is revealed. */
+  background: transparent;
+  color: var(--ni-white);
+  font-family: var(--ni-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.ni-preloader[hidden] {
+  display: none !important;
+}
+
+.ni-preloader *,
+.ni-preloader *::before,
+.ni-preloader *::after {
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------------------------
+   Curtain panels + seamless background (each panel holds half of a 100vh bg)
+   -------------------------------------------------------------------------- */
+
+.ni-panel {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50.05%;
+  overflow: hidden;
+  background: var(--ni-black);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ni-panel--top {
+  top: 0;
+}
+
+.ni-panel--bottom {
+  bottom: 0;
+}
+
+.ni-bg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%, rgba(255, 255, 255, 0.028), transparent 62%),
+    var(--ni-black);
+}
+
+.ni-bg--top {
+  top: 0;
+}
+
+.ni-bg--bottom {
+  bottom: 0;
+}
+
+.ni-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 76px 76px;
+  background-position: 50% 50%;
+  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 52%, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 78%);
+  mask-image: radial-gradient(ellipse 68% 64% at 50% 52%, #000 0%, rgba(0, 0, 0, 0.72) 38%, transparent 78%);
+  opacity: 0;
+}
+
+.is-running .ni-grid {
+  animation: ni-grid-in 1.8s ease 0.08s both;
+}
+
+.ni-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 46% 40% at 50% 55%, rgba(255, 90, 0, 0.25) 0%, rgba(255, 85, 0, 0.11) 32%, rgba(255, 85, 0, 0.032) 58%, transparent 76%),
+    radial-gradient(ellipse 70% 46% at 50% 55%, rgba(255, 85, 0, 0.06) 0%, transparent 70%);
+}
+
+.is-running .ni-glow {
+  animation: ni-glow-life 4.4s ease both;
+}
+
+.ni-grain {
+  position: absolute;
+  inset: -40%;
+  opacity: 0.075;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  animation: ni-grain-shift 0.7s steps(4) infinite;
+}
+
+/* Glowing seam line that splits the screen open */
+.ni-panel__edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 8;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(255, 90, 0, 0) 0%, #ff5a00 12%, #ffe3cf 50%, #ff5a00 88%, rgba(255, 90, 0, 0) 100%);
+  box-shadow:
+    0 0 14px rgba(255, 90, 0, 0.9),
+    0 0 36px rgba(255, 90, 0, 0.55),
+    0 0 80px rgba(255, 90, 0, 0.3);
+  transition: opacity 0.2s ease;
+}
+
+.ni-panel--top .ni-panel__edge {
+  bottom: 0;
+}
+
+.ni-panel--bottom .ni-panel__edge {
+  top: 0;
+}
+
+/* --------------------------------------------------------------------------
+   HUD — corner details
+   -------------------------------------------------------------------------- */
+
+.ni-hud {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  font-family: var(--ni-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ni-hud--tl {
+  top: var(--ni-pad-y);
+  left: var(--ni-pad-x);
+  gap: 12px;
+  --hud-delay: 0.22s;
+}
+
+.ni-hud--tr {
+  top: var(--ni-pad-y);
+  right: var(--ni-pad-x);
+  gap: 10px;
+  --hud-delay: 0.32s;
+}
+
+.ni-hud--bl {
+  bottom: var(--ni-pad-y);
+  left: var(--ni-pad-x);
+  --hud-delay: 0.42s;
+}
+
+.ni-hud--br {
+  bottom: var(--ni-pad-y);
+  right: var(--ni-pad-x);
+  --hud-delay: 0.36s;
+}
+
+.is-running .ni-hud {
+  animation: ni-hud-in 0.85s var(--ni-ease-expo) var(--hud-delay) both;
+}
+
+.is-exiting .ni-hud--tl,
+.is-exiting .ni-hud--tr {
+  animation: ni-hud-out-up 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.is-exiting .ni-hud--bl,
+.is-exiting .ni-hud--br {
+  animation: ni-hud-out-down 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Brand mark */
+.ni-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #0a0a0a;
+  background: linear-gradient(145deg, #ff8426 0%, #ff5a00 52%, #ff3d00 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1) inset,
+    0 8px 24px rgba(255, 90, 0, 0.32);
+}
+
+.ni-mark svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.ni-hud__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ni-hud__title {
+  font-family: var(--ni-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  color: #fff;
+}
+
+.ni-hud__sub {
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.ni-hud__dim {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.ni-hud__sep {
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.ni-live-dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ni-orange);
+  box-shadow: 0 0 0 3px rgba(255, 90, 0, 0.14), 0 0 12px rgba(255, 90, 0, 0.9);
+  animation: ni-blink 1.8s ease-in-out infinite;
+}
+
+/* Bottom-left system status */
+.ni-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.ni-status__prefix {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.ni-status__dot {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ni-orange);
+  box-shadow: 0 0 10px rgba(255, 90, 0, 0.85);
+}
+
+.ni-status__text {
+  display: inline-block;
+  min-width: 20ch;
+}
+
+.ni-status__text.is-swap {
+  animation: ni-status-swap 0.34s var(--ni-ease-expo) both;
+}
+
+.ni-status__cursor {
+  width: 6px;
+  height: 11px;
+  margin-left: -3px;
+  background: var(--ni-orange);
+  box-shadow: 0 0 10px rgba(255, 90, 0, 0.7);
+  animation: ni-caret 0.9s steps(1) infinite;
+}
+
+/* Bottom-right counter + micro progress bar */
+.ni-counter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 11px;
+  min-width: clamp(140px, 13vw, 184px);
+}
+
+.ni-counter__meta {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 8px;
+  letter-spacing: 0.24em;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.ni-counter__meta span:last-child {
+  color: rgba(255, 90, 0, 0.85);
+}
+
+.ni-counter__value {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  font-family: var(--ni-mono);
+  font-size: clamp(2.25rem, 3.4vw, 3.05rem);
+  font-weight: 500;
+  line-height: 0.82;
+  letter-spacing: -0.055em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.ni-counter__unit {
+  margin-top: -0.06em;
+  font-size: 0.42em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--ni-orange);
+  text-shadow: 0 0 16px rgba(255, 90, 0, 0.55);
+}
+
+.ni-progress {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.ni-progress__bar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ff4300 0%, #ff5a00 55%, #ff9a52 100%);
+  box-shadow: 0 0 12px rgba(255, 90, 0, 0.85);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   Center stage — brand, laser, tagline
+   -------------------------------------------------------------------------- */
+
+.ni-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4vw;
+  pointer-events: none;
+  transition:
+    opacity 0.36s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.52s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.36s ease;
+}
+
+.is-exiting .ni-stage {
+  opacity: 0;
+  transform: translate3d(0, -12px, 0) scale(0.985);
+  filter: blur(9px);
+}
+
+/* Brand typography --------------------------------------------------------- */
+
+.ni-brand-wrap {
+  position: relative;
+  margin-top: -3.5vh;
+}
+
+.ni-brand {
+  position: relative;
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  font-family: var(--ni-sans);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.052em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ni-brand__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.23em;
+  font-size: clamp(3.2rem, 8.05vw, 8.85rem);
+}
+
+.ni-word {
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 0.86;
+}
+
+.ni-word--next {
+  color: #fff;
+}
+
+.ni-word--innovation {
+  filter:
+    drop-shadow(0 0 22px rgba(255, 90, 0, 0.3))
+    drop-shadow(0 0 64px rgba(255, 90, 0, 0.16));
+}
+
+.ni-letter {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.05em 0.01em 0.1em;
+  margin: -0.05em -0.01em -0.1em;
+  vertical-align: bottom;
+}
+
+.ni-letter__inner {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 118%, 0) rotate(5deg);
+  transform-origin: 0% 100%;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+.ni-word--innovation .ni-letter__inner {
+  color: transparent;
+  background: linear-gradient(180deg, #ff8a2a 0%, #ff5a00 46%, #ff4300 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.is-running .ni-letter__inner {
+  animation: ni-letter-rise 0.82s var(--ni-ease-expo) both;
+  animation-delay: calc(0.78s + var(--i, 0) * 0.032s);
+}
+
+/* Light sweep / shimmer overlay (clone of the brand row, masked by a moving band) */
+.ni-brand__shine {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  color: #fff;
+}
+
+.ni-brand__shine .ni-brand__row {
+  width: 100%;
+  height: 100%;
+}
+
+.ni-brand__shine .ni-letter__inner {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+  background: none !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  text-shadow:
+    0 0 6px rgba(255, 255, 255, 0.95),
+    0 0 24px rgba(255, 255, 255, 0.65),
+    0 0 54px rgba(255, 150, 80, 0.55);
+}
+
+.is-holding .ni-brand__shine {
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(103deg, transparent 43%, rgba(0, 0, 0, 0.45) 48.2%, #000 50%, rgba(0, 0, 0, 0.45) 51.8%, transparent 57%);
+  mask-image: linear-gradient(103deg, transparent 43%, rgba(0, 0, 0, 0.45) 48.2%, #000 50%, rgba(0, 0, 0, 0.45) 51.8%, transparent 57%);
+  -webkit-mask-size: 320% 100%;
+  mask-size: 320% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 100% 0;
+  mask-position: 100% 0;
+  animation: ni-shine-sweep 0.86s cubic-bezier(0.5, 0, 0.2, 1) 0.14s both;
+}
+
+/* Laser line --------------------------------------------------------------- */
+
+.ni-laser {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: clamp(280px, 72vw, 960px);
+  height: 56px;
+  margin-top: clamp(16px, 2.6vh, 28px);
+}
+
+.ni-laser__aura {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 82%;
+  height: 110px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(255, 90, 0, 0.3) 0%, rgba(255, 90, 0, 0.1) 36%, transparent 70%);
+  filter: blur(14px);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  transition: opacity 1.1s ease 0.25s;
+  will-change: transform, opacity;
+}
+
+.is-running .ni-laser__aura {
+  opacity: 0.85;
+}
+
+.is-holding .ni-laser__aura {
+  animation: ni-aura-pulse 1.45s ease-in-out infinite;
+}
+
+.ni-laser__beam {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 90, 0, 0) 0%,
+    rgba(255, 90, 0, 0.55) 7%,
+    #ff5a00 22%,
+    #ffad70 41%,
+    #fff4ea 50%,
+    #ffad70 59%,
+    #ff5a00 78%,
+    rgba(255, 90, 0, 0.55) 93%,
+    rgba(255, 90, 0, 0) 100%
+  );
+  box-shadow:
+    0 0 10px rgba(255, 90, 0, 0.75),
+    0 0 28px rgba(255, 90, 0, 0.4);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+}
+
+.is-running .ni-laser__beam {
+  animation: ni-beam-draw 0.8s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+.is-holding .ni-laser__beam {
+  animation: ni-beam-pulse 1.45s ease-in-out infinite;
+}
+
+.ni-laser__node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 1px;
+  background: #fff6ef;
+  box-shadow:
+    0 0 10px rgba(255, 230, 210, 0.95),
+    0 0 24px rgba(255, 120, 40, 0.9),
+    0 0 52px rgba(255, 90, 0, 0.7);
+  transform: rotate(45deg) scale(0);
+  opacity: 0;
+}
+
+.is-running .ni-laser__node {
+  animation: ni-node-flash 1.5s var(--ni-ease-expo) 0.02s both;
+}
+
+.ni-laser__end {
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 15px;
+  margin-top: -7.5px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  opacity: 0;
+}
+
+.ni-laser__end::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 -1.5px;
+  border-radius: 50%;
+  background: var(--ni-orange);
+  box-shadow: 0 0 10px rgba(255, 90, 0, 0.95);
+}
+
+.ni-laser__end--l {
+  left: 0;
+}
+
+.ni-laser__end--r {
+  right: 0;
+}
+
+.is-running .ni-laser__end {
+  animation: ni-fade-in 0.45s ease 0.62s both;
+}
+
+/* Tagline ------------------------------------------------------------------ */
+
+.ni-tagline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 1.7vw, 24px);
+  margin-top: clamp(18px, 3.1vh, 30px);
+  font-family: var(--ni-mono);
+}
+
+.ni-tagline__rule {
+  display: block;
+  width: clamp(24px, 4.6vw, 64px);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.28);
+  transform: scaleX(0);
+}
+
+.ni-tagline__rule--l {
+  transform-origin: 100% 50%;
+}
+
+.ni-tagline__rule--r {
+  transform-origin: 0% 50%;
+}
+
+.is-running .ni-tagline__rule {
+  animation: ni-rule-grow 0.7s var(--ni-ease-expo) 1.56s both;
+}
+
+.ni-tagline__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.95em;
+  padding-left: 0.42em;
+  font-size: clamp(0.6rem, 0.86vw, 0.76rem);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.62);
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+
+.is-running .ni-tagline__text {
+  animation: ni-tag-in 0.72s var(--ni-ease-expo) 1.64s both;
+}
+
+.ni-tagline__spark {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  background: var(--ni-orange);
+  box-shadow: 0 0 10px rgba(255, 90, 0, 0.85);
+  transform: rotate(45deg);
+}
+
+/* --------------------------------------------------------------------------
+   Exit choreography
+   -------------------------------------------------------------------------- */
+
+.is-exiting .ni-panel__edge {
+  opacity: 1;
+}
+
+.is-splitting .ni-panel {
+  transition: transform 0.84s var(--ni-ease-curtain);
+}
+
+.is-splitting .ni-panel--top {
+  transform: translate3d(0, -100.5%, 0);
+}
+
+.is-splitting .ni-panel--bottom {
+  transform: translate3d(0, 100.5%, 0);
+}
+
+/* --------------------------------------------------------------------------
+   Keyframes
+   -------------------------------------------------------------------------- */
+
+@keyframes ni-grid-in {
+  from { opacity: 0; }
+  to { opacity: 0.72; }
+}
+
+@keyframes ni-glow-life {
+  0% { opacity: 0; }
+  16% { opacity: 0.9; }
+  46% { opacity: 1; }
+  64% { opacity: 0.84; }
+  82% { opacity: 1; }
+  100% { opacity: 0.94; }
+}
+
+@keyframes ni-grain-shift {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-1.5%, 1%, 0); }
+  50% { transform: translate3d(1%, -1.5%, 0); }
+  75% { transform: translate3d(-0.5%, -1%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ni-hud-in {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ni-hud-out-up {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -10px, 0); }
+}
+
+@keyframes ni-hud-out-down {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, 10px, 0); }
+}
+
+@keyframes ni-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes ni-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes ni-status-swap {
+  0% { opacity: 0; transform: translate3d(0, 7px, 0); filter: blur(3px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+
+@keyframes ni-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ni-beam-draw {
+  0% { transform: scaleX(0); opacity: 0.6; }
+  14% { opacity: 1; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+@keyframes ni-beam-pulse {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow: 0 0 10px rgba(255, 90, 0, 0.7), 0 0 28px rgba(255, 90, 0, 0.36);
+  }
+  50% {
+    filter: brightness(1.28);
+    box-shadow: 0 0 16px rgba(255, 115, 30, 0.95), 0 0 48px rgba(255, 90, 0, 0.58), 0 0 90px rgba(255, 90, 0, 0.24);
+  }
+}
+
+@keyframes ni-aura-pulse {
+  0%, 100% { opacity: 0.72; transform: translate(-50%, -50%) scale(0.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.07); }
+}
+
+@keyframes ni-node-flash {
+  0% { opacity: 0; transform: rotate(45deg) scale(0); }
+  16% { opacity: 1; transform: rotate(45deg) scale(1.9); }
+  40% { opacity: 1; transform: rotate(45deg) scale(1); }
+  100% { opacity: 0.9; transform: rotate(45deg) scale(0.78); }
+}
+
+@keyframes ni-letter-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 118%, 0) rotate(5deg);
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes ni-rule-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes ni-tag-in {
+  0% { opacity: 0; transform: translate3d(0, 10px, 0); filter: blur(4px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+
+@keyframes ni-shine-sweep {
+  0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  100% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .ni-status__prefix,
+  .ni-hud__optional {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .ni-hud--tr,
+  .ni-hud--bl {
+    display: none;
+  }
+
+  .ni-brand-wrap {
+    margin-top: -4vh;
+  }
+
+  .ni-brand__row {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.015em;
+    line-height: 0.86;
+  }
+
+  .ni-word {
+    justify-content: center;
+  }
+
+  .ni-word--next {
+    font-size: clamp(3.55rem, 18.2vw, 7rem);
+  }
+
+  .ni-word--innovation {
+    font-size: clamp(2.55rem, 13.3vw, 5.2rem);
+  }
+
+  .ni-brand__shine .ni-brand__row {
+    align-items: center;
+  }
+
+  .ni-laser {
+    width: min(82vw, 460px);
+    height: 46px;
+    margin-top: clamp(12px, 2.4vh, 22px);
+  }
+
+  .ni-tagline {
+    margin-top: clamp(16px, 2.8vh, 24px);
+  }
+
+  .ni-tagline__text {
+    letter-spacing: 0.34em;
+    padding-left: 0.34em;
+    gap: 0.8em;
+    font-size: clamp(0.56rem, 2.5vw, 0.7rem);
+  }
+}
+
+@media (max-width: 400px) {
+  .ni-hud--tl .ni-hud__sub {
+    display: none;
+  }
+
+  .ni-counter {
+    min-width: 132px;
+  }
+
+  .ni-counter__value {
+    font-size: 2.1rem;
+  }
+
+  .ni-tagline__rule {
+    width: 18px;
+  }
+}
+
+/* Very short landscape screens */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ni-brand-wrap {
+    margin-top: 0;
+  }
+
+  .ni-brand__row {
+    font-size: clamp(2.4rem, 10.5vh, 4.4rem);
+  }
+
+  .ni-laser {
+    height: 34px;
+    margin-top: 4px;
+  }
+
+  .ni-tagline {
+    margin-top: 8px;
+  }
+
+  .ni-hud--bl {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion — skip the show completely
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .ni-preloader *,
+  .ni-preloader *::before,
+  .ni-preloader *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,263 @@
+/* ==========================================================================
+   GLOBAL NETWORK GLOBE — HUD, projected labels & fallback for the Three.js stage
+   Theme tokens mirror index.css (deep-space black + #ff6a1a signal orange).
+   ========================================================================== */
+
+.gng-root {
+  --gng-orange: #ff6a1a;
+  --gng-orange-bright: #ff8a3d;
+  --gng-orange-soft: #ffb27a;
+  --gng-ink: #05070c;
+  --gng-line: rgba(126, 136, 158, 0.3);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+  background: #05070c;
+}
+
+.gng-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.gng-canvas-host canvas,
+.gng-root canvas.gng-webgl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+  outline: none;
+}
+
+.gng-root.is-hovering canvas.gng-webgl {
+  cursor: pointer;
+}
+
+.gng-root.is-dragging canvas.gng-webgl {
+  cursor: grabbing;
+}
+
+.gng-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(3, 4, 8, 0.52) 100%);
+}
+
+/* ------------------------------ projected labels ------------------------------ */
+
+.gng-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.gng-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 9px 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gng-line);
+  background: rgba(8, 10, 16, 0.82);
+  color: #d5dae6;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+  transition: border-color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease, color 0.22s ease;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gng-label:not(.is-hidden) {
+  visibility: visible;
+}
+
+.gng-label.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gng-label__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7f8aa3;
+  transition: background 0.22s ease, box-shadow 0.22s ease;
+}
+
+.gng-label__code {
+  color: #f3f5fa;
+  font-weight: 600;
+}
+
+.gng-label__ms {
+  color: #98a2b6;
+  font-size: 10px;
+}
+
+.gng-label.is-hover {
+  border-color: rgba(255, 150, 90, 0.72);
+  background: rgba(20, 16, 14, 0.9);
+}
+
+.gng-label.is-hover .gng-label__dot {
+  background: #ffa25a;
+}
+
+.gng-label.is-active {
+  border-color: rgba(255, 106, 26, 0.92);
+  background: linear-gradient(180deg, rgba(46, 23, 10, 0.94), rgba(16, 12, 12, 0.9));
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(255, 106, 26, 0.22), 0 8px 24px rgba(255, 106, 26, 0.28);
+}
+
+.gng-label.is-active .gng-label__dot {
+  background: var(--gng-orange-bright);
+  box-shadow: 0 0 10px rgba(255, 122, 42, 0.95);
+}
+
+.gng-label.is-active .gng-label__ms {
+  color: var(--gng-orange-soft);
+}
+
+.gng-label:focus-visible {
+  outline: 2px solid var(--gng-orange-bright);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------- hint ---------------------------------- */
+
+.gng-hint {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(190, 198, 214, 0.6);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.gng-hint__mouse {
+  position: relative;
+  display: inline-block;
+  width: 11px;
+  height: 15px;
+  border: 1px solid rgba(200, 208, 224, 0.55);
+  border-radius: 6px;
+}
+
+.gng-hint__mouse::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 2px;
+  height: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--gng-orange-bright);
+  animation: gng-wheel 1.8s ease-in-out infinite;
+}
+
+@keyframes gng-wheel {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 0.35;
+  }
+}
+
+/* -------------------------------- fallback -------------------------------- */
+
+.gng-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 46%, rgba(255, 106, 26, 0.16), transparent 58%),
+    radial-gradient(circle at 50% 50%, #0c0e16 0%, #05070c 74%);
+}
+
+.gng-fallback strong {
+  display: block;
+  color: #fff;
+  font-family: 'Sora', system-ui, sans-serif;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.gng-fallback span {
+  display: block;
+  margin-top: 6px;
+  color: var(--gng-orange-soft, #ffb27a);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------- responsive ------------------------------- */
+
+@media (max-width: 640px) {
+  .gng-hint {
+    display: none;
+  }
+
+  .gng-label {
+    padding: 3px 7px 3px 6px;
+    gap: 5px;
+    font-size: 9.5px;
+  }
+
+  .gng-label__ms {
+    font-size: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gng-hint__mouse::after {
+    animation: none;
+  }
+
+  .gng-label {
+    transition: none;
+  }
+}

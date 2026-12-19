@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.vite/
+.vercel/
+.env
+.env.*
+!.env.example
+*.local
+*.log
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+.DS_Store
+Thumbs.db
